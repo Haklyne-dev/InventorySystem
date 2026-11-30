@@ -56,14 +56,19 @@ if [ -z "$EXISTING_PASSWORD" ]; then
     echo
     echo "PostgreSQL requires a database password."
 
+    if [ ! -r /dev/tty ]; then
+        echo "Error: Cannot access an interactive terminal for password input." >&2
+        exit 1
+    fi
+
     while true; do
         PASSWORD=""
         CONFIRM_PASSWORD=""
 
-        read -rsp "Enter PostgreSQL password: " PASSWORD
+        read -rsp "Enter PostgreSQL password: " PASSWORD </dev/tty
         echo
 
-        read -rsp "Confirm PostgreSQL password: " CONFIRM_PASSWORD
+        read -rsp "Confirm PostgreSQL password: " CONFIRM_PASSWORD </dev/tty
         echo
 
         if [ -z "$PASSWORD" ]; then
@@ -79,11 +84,9 @@ if [ -z "$EXISTING_PASSWORD" ]; then
         break
     done
 
-    # Escape characters for dotenv and Docker Compose.
     ESCAPED_PASSWORD=${PASSWORD//\\/\\\\}
     ESCAPED_PASSWORD=${ESCAPED_PASSWORD//\'/\\\'}
 
-    # Remove any existing password entry.
     TEMP_ENV="$ENV_FILE.tmp"
     grep -v '^POSTGRES_PASSWORD=' "$ENV_FILE" > "$TEMP_ENV" || true
     mv "$TEMP_ENV" "$ENV_FILE"
