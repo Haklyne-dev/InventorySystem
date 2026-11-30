@@ -2,15 +2,12 @@
 set -euo pipefail
 
 APP_DIR="$HOME/.local/share/InventorySystem"
-
-if [ -d "$APP_DIR/venv/Scripts" ]; then
-    VENV_BIN="$APP_DIR/venv/Scripts"
-else
-    VENV_BIN="$APP_DIR/venv/bin"
-fi
+REPO="$APP_DIR/repo"
+VENV_BIN="$APP_DIR/venv/bin"
+ENV_FILE="$APP_DIR/.env"
 
 if [[ "${1:-}" = "--version" || "${1:-}" = "-v" ]]; then
-    git -C "$APP_DIR/repo" describe --tags --always
+    git -C "$REPO" describe --tags --always
     exit 0
 fi
 
@@ -25,21 +22,55 @@ if [[ "${1:-}" = "--help" || "${1:-}" = "-h" ]]; then
 fi
 
 if [ "${1:-}" = "update" ]; then
-    exec bash "$APP_DIR/repo/scripts/update.sh"
+    exec bash "$REPO/scripts/update.sh"
 fi
 
 if [ "${1:-}" = "uninstall" ]; then
-    exec bash "$APP_DIR/repo/scripts/uninstall.sh"
+    exec bash "$REPO/scripts/uninstall.sh"
 fi
 
-cd "$APP_DIR/repo/src"
-"$VENV_BIN/python" main.py "$@"
-status=$?
+if [ ! -f "$ENV_FILE" ]; then
+    echo "Error: Database configuration file not found: $ENV_FILE" >&2
+    exit 1
+fi
+
+if [ ! -x "$VENV_BIN/python" ]; then
+    echo "Error: Python virtual environment not found. Reinstall the application." >&2
+    exit 1
+fi
+
+run_app() {
+    cd "$REPO/src"
+
+    INVENTORY_HOME="$APP_DIR" "$VENV_BIN/python" -c '
+import os
+import runpy
+import sys
+from dotenv import load_dotenv
+
+load_dotenv(os.path.join(os.environ["INVENTORY_HOME"], ".env"))
+
+sys.argv = ["main.py"] + sys.argv[2:]
+runpy.run_path("main.py", run_name="__main__")
+' "$REPO/src/main.py" "$@"
+}
+
+if run_app "$@"; then
+    exit 0
+else
+    status=$?
+fi
 
 if [ "$status" -eq 42 ]; then
     echo "Server requested an update, updating now..."
-    bash "$APP_DIR/repo/scripts/update.sh"
-    exec "$VENV_BIN/python" "$APP_DIR/repo/main.py" "$@"
+
+    bash "$REPO/scripts/update.sh"
+
+    if run_app "$@"; then
+        exit 0
+    else
+        exit $?
+    fi
 fi
 
 exit "$status"

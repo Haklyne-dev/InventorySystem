@@ -21,9 +21,6 @@ $BinDir = "$env:LOCALAPPDATA\Microsoft\WindowsApps"
 $ComposeFile = "$RepoDir\docker-compose.yml"
 $EnvFile = "$AppDir\.env"
 
-Write-Host "InventorySystem Installer"
-Write-Host ""
-
 Write-Host "Installing to: $AppDir"
 
 New-Item -ItemType Directory -Force -Path $AppDir | Out-Null
