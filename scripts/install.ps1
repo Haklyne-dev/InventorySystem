@@ -156,8 +156,11 @@ if ($PasswordIndex -eq -1 -or
     Write-Host "PostgreSQL requires a database password."
 
     $SecurePassword = Read-Host "Enter PostgreSQL password" -AsSecureString
+    $ConfirmPassword = Read-Host "Confirm PostgreSQL password" -AsSecureString
 
     if ($SecurePassword.Length -eq 0) {
+        $SecurePassword.Dispose()
+        $ConfirmPassword.Dispose()
         throw "Password cannot be empty."
     }
 
@@ -165,11 +168,23 @@ if ($PasswordIndex -eq -1 -or
         $SecurePassword
     )
 
+    $ConfirmBSTR = [Runtime.InteropServices.Marshal]::SecureStringToBSTR(
+        $ConfirmPassword
+    )
+
     try {
 
         $Password = [Runtime.InteropServices.Marshal]::PtrToStringBSTR(
             $BSTR
         )
+
+        $ConfirmedPassword = [Runtime.InteropServices.Marshal]::PtrToStringBSTR(
+            $ConfirmBSTR
+        )
+
+        if ($Password -cne $ConfirmedPassword) {
+            throw "Passwords do not match. Please run the installer again."
+        }
 
         # Escape characters for dotenv and Docker Compose
         $EscapedPassword = $Password.Replace('\', '\\').Replace("'", "\'")
@@ -182,15 +197,20 @@ if ($PasswordIndex -eq -1 -or
             $EnvLines[$PasswordIndex] = $PasswordLine
         }
 
+        Write-Host "Password verified successfully." -ForegroundColor Green
+
     }
     finally {
 
         [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($BSTR)
+        [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ConfirmBSTR)
 
         $Password = $null
+        $ConfirmedPassword = $null
         $EscapedPassword = $null
 
         $SecurePassword.Dispose()
+        $ConfirmPassword.Dispose()
     }
 
 } else {
@@ -286,7 +306,7 @@ Copy-Item `
     -Force
 
 Write-Host ""
-Write-Host "Installation completed successfully!"
+Write-Host "Installation completed successfully!" -ForegroundColor Green
 Write-Host ""
 
 Write-Host "Version: $LatestTag"
