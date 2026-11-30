@@ -26,7 +26,6 @@ if [ -n "$LATEST_TAG" ]; then
     echo "Tag found. Checking out: $LATEST_TAG"
     git -C "$APP_DIR/repo" checkout "$LATEST_TAG"
 else
-    # 3. Fallback if the tag variable is empty
     echo "No tags found. Falling back to main branch..."
     git -C "$APP_DIR/repo" checkout main
 fi
@@ -34,7 +33,6 @@ fi
 echo "Setting up virtual environment..."
 python3 -m venv "$APP_DIR/venv"
 
-# Determine the correct path to the virtual environment's Python executable
 if [ -d "$APP_DIR/venv/Scripts" ]; then
     VENV_BIN="$APP_DIR/venv/Scripts"
 else

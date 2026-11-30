@@ -1,7 +1,9 @@
+
 @echo off
 
 set "APP_DIR=%LOCALAPPDATA%\InventorySystem"
 set "VENV_PY=%APP_DIR%\venv\Scripts\python.exe"
+set "INVENTORY_HOME=%APP_DIR%"
 
 if "%~1"=="--version" (
     CALL :version
@@ -33,23 +35,39 @@ if "%~1"=="uninstall" (
     exit /b 0
 )
 
+if not exist "%APP_DIR%\.env" (
+    echo Error: Database configuration file not found.
+    echo Expected: %APP_DIR%\.env
+    exit /b 1
+)
+
 cd /d "%APP_DIR%\repo\src"
-"%VENV_PY%" "main.py" %*
+
+CALL :run_app %*
 set "STATUS=%ERRORLEVEL%"
 
 if "%STATUS%"=="42" (
     echo Server requested an update, updating now...
     powershell -NoProfile -ExecutionPolicy Bypass -File "%APP_DIR%\repo\scripts\update.ps1"
+
     cd /d "%APP_DIR%\repo\src"
-    "%VENV_PY%" "main.py" %*
+
+    CALL :run_app %*
     exit /b %ERRORLEVEL%
 )
 
 exit /b %STATUS%
 
+
+:run_app
+"%VENV_PY%" -c "import os,runpy,sys; from dotenv import load_dotenv; load_dotenv(os.path.join(os.environ['INVENTORY_HOME'],'.env')); sys.argv=['main.py']+sys.argv[1:]; runpy.run_path('main.py',run_name='__main__')" %*
+exit /b %ERRORLEVEL%
+
+
 :version
 git -C "%APP_DIR%\repo" describe --tags --always
 exit /b
+
 
 :help
 echo Usage: InventorySystem [options]
