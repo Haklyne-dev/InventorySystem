@@ -16,33 +16,33 @@ mkdir -p "$APP_DIR" "$BIN_DIR"
 echo "Fetching latest version..."
 
 if [ -d "$REPO/.git" ]; then
-    git -C "$REPO" fetch --tags --all
+	git -C "$REPO" fetch --tags --all
 else
-    git clone "$REPO_URL" "$REPO"
-    git -C "$REPO" fetch --tags --all
+	git clone "$REPO_URL" "$REPO"
+	git -C "$REPO" fetch --tags --all
 fi
 
 LATEST_TAG=$(git -C "$REPO" tag --sort=-v:refname | head -n1 || true)
 
 if [ -n "$LATEST_TAG" ]; then
-    echo "Checking out release: $LATEST_TAG"
-    git -C "$REPO" checkout "$LATEST_TAG"
+	echo "Checking out release: $LATEST_TAG"
+	git -C "$REPO" checkout "$LATEST_TAG"
 else
-    echo "No tags found. Using main branch..."
-    git -C "$REPO" checkout main
-    git -C "$REPO" pull --ff-only
+	echo "No tags found. Using main branch..."
+	git -C "$REPO" checkout main
+	git -C "$REPO" pull --ff-only
 fi
 
 touch "$ENV_FILE"
 chmod 600 "$ENV_FILE"
 
 ensure_env_default() {
-    local key="$1"
-    local value="$2"
+	local key="$1"
+	local value="$2"
 
-    if ! grep -Eq "^[[:space:]]*${key}[[:space:]]*=" "$ENV_FILE"; then
-        printf '%s=%s\n' "$key" "$value" >> "$ENV_FILE"
-    fi
+	if ! grep -Eq "^[[:space:]]*${key}[[:space:]]*=" "$ENV_FILE"; then
+		printf '%s=%s\n' "$key" "$value" >>"$ENV_FILE"
+	fi
 }
 
 ensure_env_default "POSTGRES_USER" "user"
@@ -53,62 +53,68 @@ ensure_env_default "POSTGRES_DB" "robotics_db"
 EXISTING_PASSWORD=$(grep -m1 '^POSTGRES_PASSWORD=' "$ENV_FILE" || true)
 
 if [ -z "$EXISTING_PASSWORD" ]; then
-    echo
-    echo "PostgreSQL requires a database password."
+	echo
+	echo "PostgreSQL requires a database password."
 
-    if [ ! -r /dev/tty ]; then
-        echo "Error: Cannot access an interactive terminal for password input." >&2
-        exit 1
-    fi
+	if [ ! -r /dev/tty ]; then
+		echo "Error: Cannot access an interactive terminal for password input." >&2
+		exit 1
+	fi
 
-    while true; do
-        PASSWORD=""
-        CONFIRM_PASSWORD=""
+	while true; do
+		PASSWORD=""
+		CONFIRM_PASSWORD=""
 
-        read -rsp "Enter PostgreSQL password: " PASSWORD </dev/tty
-        echo
+		if ! read -rsp "Enter PostgreSQL password: " PASSWORD </dev/tty; then
+			echo "Error: Failed to read password from terminal." >&2
+			exit 1
+		fi
+		echo
 
-        read -rsp "Confirm PostgreSQL password: " CONFIRM_PASSWORD </dev/tty
-        echo
+		if ! read -rsp "Confirm PostgreSQL password: " CONFIRM_PASSWORD </dev/tty; then
+			echo "Error: Failed to read password confirmation." >&2
+			exit 1
+		fi
+		echo
 
-        if [ -z "$PASSWORD" ]; then
-            echo "Error: Password cannot be empty. Please try again."
-            continue
-        fi
+		if [ -z "$PASSWORD" ]; then
+			echo "Error: Password cannot be empty. Please try again."
+			continue
+		fi
 
-        if [ "$PASSWORD" != "$CONFIRM_PASSWORD" ]; then
-            echo "Error: Passwords do not match. Please try again."
-            continue
-        fi
+		if [ "$PASSWORD" != "$CONFIRM_PASSWORD" ]; then
+			echo "Error: Passwords do not match. Please try again."
+			continue
+		fi
 
-        break
-    done
+		break
+	done
 
-    ESCAPED_PASSWORD=${PASSWORD//\\/\\\\}
-    ESCAPED_PASSWORD=${ESCAPED_PASSWORD//\'/\\\'}
+	ESCAPED_PASSWORD=${PASSWORD//\\/\\\\}
+	ESCAPED_PASSWORD=${ESCAPED_PASSWORD//\'/\\\'}
 
-    TEMP_ENV="$ENV_FILE.tmp"
-    grep -v '^POSTGRES_PASSWORD=' "$ENV_FILE" > "$TEMP_ENV" || true
-    mv "$TEMP_ENV" "$ENV_FILE"
+	TEMP_ENV="$ENV_FILE.tmp"
+	grep -v '^POSTGRES_PASSWORD=' "$ENV_FILE" >"$TEMP_ENV" || true
+	mv "$TEMP_ENV" "$ENV_FILE"
 
-    printf "POSTGRES_PASSWORD='%s'\n" "$ESCAPED_PASSWORD" >> "$ENV_FILE"
-    chmod 600 "$ENV_FILE"
+	printf "POSTGRES_PASSWORD='%s'\n" "$ESCAPED_PASSWORD" >>"$ENV_FILE"
+	chmod 600 "$ENV_FILE"
 
-    unset PASSWORD CONFIRM_PASSWORD ESCAPED_PASSWORD
+	unset PASSWORD CONFIRM_PASSWORD ESCAPED_PASSWORD
 
-    echo "Password verified successfully."
+	echo "Password verified successfully."
 else
-    echo "Existing PostgreSQL password found. Reusing it."
+	echo "Existing PostgreSQL password found. Reusing it."
 fi
 
 if [ ! -f "$COMPOSE_FILE" ]; then
-    echo "Error: Docker Compose file not found: $COMPOSE_FILE" >&2
-    exit 1
+	echo "Error: Docker Compose file not found: $COMPOSE_FILE" >&2
+	exit 1
 fi
 
 if ! command -v docker >/dev/null 2>&1; then
-    echo "Error: Docker is not installed or not in PATH." >&2
-    exit 1
+	echo "Error: Docker is not installed or not in PATH." >&2
+	exit 1
 fi
 
 echo "Checking Docker..."
@@ -119,10 +125,10 @@ docker compose version >/dev/null
 echo "Starting PostgreSQL..."
 
 docker compose \
-    --project-directory "$REPO" \
-    --env-file "$ENV_FILE" \
-    -f "$COMPOSE_FILE" \
-    up -d
+	--project-directory "$REPO" \
+	--env-file "$ENV_FILE" \
+	-f "$COMPOSE_FILE" \
+	up -d
 
 echo "Setting up virtual environment..."
 
@@ -141,15 +147,15 @@ echo "Installed InventorySystem ${LATEST_TAG:-main}"
 mkdir -p "$BIN_DIR"
 
 if [ -f "$HOME/.bashrc" ] &&
-   ! grep -Fq 'export PATH="$HOME/.local/bin:$PATH"' "$HOME/.bashrc"; then
-    echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$HOME/.bashrc"
-    echo "Added ~/.local/bin to PATH in .bashrc."
+	! grep -Fq 'export PATH="$HOME/.local/bin:$PATH"' "$HOME/.bashrc"; then
+	echo 'export PATH="$HOME/.local/bin:$PATH"' >>"$HOME/.bashrc"
+	echo "Added ~/.local/bin to PATH in .bashrc."
 fi
 
 if [ -f "$HOME/.zshrc" ] &&
-   ! grep -Fq 'export PATH="$HOME/.local/bin:$PATH"' "$HOME/.zshrc"; then
-    echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$HOME/.zshrc"
-    echo "Added ~/.local/bin to PATH in .zshrc."
+	! grep -Fq 'export PATH="$HOME/.local/bin:$PATH"' "$HOME/.zshrc"; then
+	echo 'export PATH="$HOME/.local/bin:$PATH"' >>"$HOME/.zshrc"
+	echo "Added ~/.local/bin to PATH in .zshrc."
 fi
 
 echo
