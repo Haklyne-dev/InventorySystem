@@ -50,45 +50,42 @@ ensure_env_default "POSTGRES_HOST" "localhost"
 ensure_env_default "POSTGRES_PORT" "5432"
 ensure_env_default "POSTGRES_DB" "robotics_db"
 
-EXISTING_PASSWORD=$(awk -F= '
-    /^[[:space:]]*POSTGRES_PASSWORD[[:space:]]*=/ {
-        sub(/^[^=]*=/, "")
-        gsub(/^[[:space:]]+|[[:space:]]+$/, "")
-        print
-        exit
-    }
-' "$ENV_FILE")
+EXISTING_PASSWORD=$(grep -m1 '^POSTGRES_PASSWORD=' "$ENV_FILE" || true)
 
-if [ -z "$EXISTING_PASSWORD" ] ||
-   [ "$EXISTING_PASSWORD" = "''" ] ||
-   [ "$EXISTING_PASSWORD" = '""' ]; then
-
+if [ -z "$EXISTING_PASSWORD" ]; then
     echo
     echo "PostgreSQL requires a database password."
 
-    read -rsp "Enter PostgreSQL password: " PASSWORD
-    echo
-    read -rsp "Confirm PostgreSQL password: " CONFIRM_PASSWORD
-    echo
+    while true; do
+        PASSWORD=""
+        CONFIRM_PASSWORD=""
 
-    if [ -z "$PASSWORD" ]; then
-        echo "Error: Password cannot be empty." >&2
-        exit 1
-    fi
+        read -rsp "Enter PostgreSQL password: " PASSWORD
+        echo
 
-    if [ "$PASSWORD" != "$CONFIRM_PASSWORD" ]; then
-        echo "Error: Passwords do not match." >&2
-        exit 1
-    fi
+        read -rsp "Confirm PostgreSQL password: " CONFIRM_PASSWORD
+        echo
+
+        if [ -z "$PASSWORD" ]; then
+            echo "Error: Password cannot be empty. Please try again."
+            continue
+        fi
+
+        if [ "$PASSWORD" != "$CONFIRM_PASSWORD" ]; then
+            echo "Error: Passwords do not match. Please try again."
+            continue
+        fi
+
+        break
+    done
 
     # Escape characters for dotenv and Docker Compose.
     ESCAPED_PASSWORD=${PASSWORD//\\/\\\\}
     ESCAPED_PASSWORD=${ESCAPED_PASSWORD//\'/\\\'}
 
-    # Replace any existing empty password entry.
+    # Remove any existing password entry.
     TEMP_ENV="$ENV_FILE.tmp"
-    awk '!/^[[:space:]]*POSTGRES_PASSWORD[[:space:]]*=/' \
-        "$ENV_FILE" > "$TEMP_ENV"
+    grep -v '^POSTGRES_PASSWORD=' "$ENV_FILE" > "$TEMP_ENV" || true
     mv "$TEMP_ENV" "$ENV_FILE"
 
     printf "POSTGRES_PASSWORD='%s'\n" "$ESCAPED_PASSWORD" >> "$ENV_FILE"
